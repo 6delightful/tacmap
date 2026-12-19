@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Моніторингова карта</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #111;
+      font-family: Arial, sans-serif;
+    }
+
+    #captureArea {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .leaflet-control-zoom {
+      display: none;
+    }
+
+    .leaflet-container {
+      background: #111;
+    }
+
+    body.light-theme .leaflet-container {
+      background: #ddd;
+    }
+
+    .leaflet-control-attribution {
+      background: rgba(18, 18, 18, 0.7) !important;
+      color: #8a8a8a !important;
+      font-size: 10px;
+    }
+
+    .leaflet-control-attribution a {
+      color: #9aa3b0 !important;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      max-width: calc(100vw - 260px);
+      background: rgba(20, 20, 20, 0.92);
+      border-radius: 20px;
+      padding: 10px 18px;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 7px 10px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.35);
+      box-sizing: border-box;
+    }
+
+    .stats {
+      white-space: nowrap;
+    }
+
+    #clock {
+      color: #62ff9c;
+      font-size: 17px;
+      font-weight: 700;
+      white-space: nowrap;
+      text-shadow:
+        0 0 5px rgba(98, 255, 156, 0.8),
+        0 0 12px rgba(98, 255, 156, 0.55),
+        0 0 20px rgba(98, 255, 156, 0.35);
+    }
+
+    .watermark {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .corner-logo {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      z-index: 9999;
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
+      opacity: 0.95;
+      pointer-events: none;
+      filter:
+        drop-shadow(0 0 12px rgba(0, 0, 0, 0.55));
+    }
+
+    .controls {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 9999;
+      background: rgba(28, 28, 28, 0.92);
+      border-radius: 18px;
+      padding: 12px;
+      width: 218px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.35);
+      box-sizing: border-box;
+    }
+
+    .controls.hidden {
+      display: none;
+    }
+
+    .controls button,
+    .controls select,
+    .info-panel input {
+      width: 100%;
+      background: #2d2d2d;
+      border: 1px solid #3a3a3a;
+      color: white;
+      border-radius: 11px;
+      padding: 10px 11px;
+      cursor: pointer;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    .type-select {
+      position: relative;
+      width: 100%;
+    }
+
+    .controls .type-current {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .type-current .type-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .type-current .type-arrow {
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    .type-icon {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .type-list {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 10000;
+      max-height: 60vh;
+      overflow-y: auto;
+      background: #262626;
+      border: 1px solid #3a3a3a;
+      border-radius: 11px;
+      padding: 4px;
+      box-sizing: border-box;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .type-list.open {
+      display: block;
+    }
+
+    .type-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .type-option:hover {
+      background: #3a3a3a;
+    }
+
+    .type-option.active {
+      background: #3c7dff;
+    }
+
+    .controls button.lines-off {
+      opacity: 0.6;
+    }
+
+    .info-panel {
+      position: absolute;
+      top: 14px;
+      left: 244px;
+      z-index: 9999;
+      width: 236px;
+      background: rgba(25, 25, 25, 0.95);
+      border-radius: 18px;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.4);
+      box-sizing: border-box;
+    }
+
+    .info-panel.show {
+      display: flex;
+    }
+
+    .info-title {
+      color: white;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .info-panel label {
+      color: #bbb;
+      font-size: 13px;
+    }
+
+    .info-save {
+      background: #3c7dff !important;
+    }
+
+    @media (max-width: 768px) {
+      .topbar {
+        top: 8px;
+        left: calc(50% - 6px);
+        transform: translateX(-50%);
+        max-width: calc(100vw - 154px);
+        min-height: 40px;
+        padding: 9px 15px;
+        border-radius: 17px;
+        gap: 5px 8px;
+        font-size: 13.5px;
+      }
+
+      #clock {
+        font-size: 15.5px;
+      }
+
+      .watermark {
+        font-size: 13.5px;
+      }
+
+      .corner-logo {
+        top: 8px;
+        right: 10px;
+        width: 62px;
+        height: 62px;
+      }
+
+      .controls {
+        top: 78px;
+        left: 10px;
+        width: 178px;
+        padding: 9px;
+        gap: 7px;
+        border-radius: 15px;
+      }
+
+      .controls button,
+      .controls select,
+      .info-panel input {
+        padding: 8px 9px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+
+      .type-option {
+        font-size: 13px;
+        padding: 4px 7px;
+      }
+
+      .type-icon {
+        width: 34px;
+        height: 34px;
+      }
+
+      .info-panel {
+        top: 78px;
+        left: 196px;
+        right: 10px;
+        width: auto;
+        max-width: 230px;
+        padding: 11px;
+        gap: 7px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .topbar {
+        left: calc(50% - 5px);
+        max-width: calc(100vw - 134px);
+        min-height: 38px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        gap: 4px 6px;
+      }
+
+      #clock {
+        font-size: 14px;
+      }
+
+      .watermark {
+        font-size: 12.5px;
+      }
+
+      .corner-logo {
+        width: 54px;
+        height: 54px;
+      }
+
+      .controls {
+        top: 72px;
+        width: 156px;
+      }
+
+      .info-panel {
+        top: 72px;
+        left: 174px;
+      }
+    }
+
+    .footer {
+      position: absolute;
+      bottom: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 24px);
+      text-align: center;
+      background: rgba(18, 18, 18, 0.72);
+      border-radius: 10px;
+      padding: 5px 10px;
+      color: rgba(255, 255, 255, 0.68);
+      font-size: 10px;
+      box-sizing: border-box;
+    }
+
+    .bottom-watermarks {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .bottom-main {
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      font-weight: 700;
+      text-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+    }
+
+    .bottom-tag {
+      color: #8dffb3;
+      font-size: 14px;
+      font-weight: 800;
+      text-shadow:
+        0 0 8px rgba(98, 255, 156, 0.55),
+        0 0 14px rgba(98, 255, 156, 0.35);
+    }
+
+    .target-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .target-icon {
+      display: block;
+      object-fit: contain;
+      user-select: none;
+      pointer-events: none;
+      transform-origin: center center;
+    }
+
+    .target-label {
+      position: absolute;
+      right: calc(50% + var(--half-size, 24px) - 18px);
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(0, 0, 0, 0.78);
+      color: white;
+      border-radius: 8px;
+      padding: 2px 6px;
+      font-size: 11px;
+      white-space: nowrap;
+      font-weight: 700;
+      text-shadow: 0 0 4px black;
+      pointer-events: none;
+    }
+
+    .shahed-icon,
+    .kab-icon {
+      width: 88px;
+      height: 88px;
+    }
+
+    .r_shahed-icon {
+      width: 60px;
+      height: 60px;
+    }
+
+    .rocket-icon {
+      width: 56px;
+      height: 56px;
+    }
+
+    .recon-icon {
+      width: 50px;
+      height: 50px;
+    }
+
+    .orlan-icon,
+    .supercam-icon,
+    .zala-icon {
+      width: 60px;
+      height: 60px;
+    }
+
+    .lancet-icon {
+      width: 44px;
+      height: 44px;
+    }
+
+    .fpv-icon {
+      width: 62px;
+      height: 62px;
+    }
+
+    .lightning-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    .unknown-icon {
+      width: 32px;
+      height: 32px;
+    }
+
+    .target-icon {
+      position: relative;
+      z-index: 1;
+    }
+
+    .target-label {
+      z-index: 2;
+    }
+
+    .selected-target {
+      filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.95));
+    }
+
+    .select-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: var(--ring-size, 60px);
+      height: var(--ring-size, 60px);
+      margin: calc(var(--ring-size, 60px) / -2) 0 0 calc(var(--ring-size, 60px) / -2);
+      border: 2px solid #00e5ff;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.28), rgba(0, 229, 255, 0.06) 70%);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.85), inset 0 0 10px rgba(0, 229, 255, 0.4);
+      pointer-events: none;
+      z-index: 0;
+      animation: selPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes selPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.12);
+        opacity: 0.6;
+      }
+    }
+
+    .selected-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 5px 9px;
+      box-sizing: border-box;
+      border-radius: 11px;
+      border: 1px dashed #4a4a4a;
+      color: #888;
+      font-size: 13px;
+    }
+
+    .selected-info.active {
+      border: 1px solid #00e5ff;
+      background: rgba(0, 229, 255, 0.1);
+      color: #fff;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.3);
+    }
+
+    .selected-info img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .selected-info small {
+      display: block;
+      color: #00e5ff;
+      font-size: 11px;
+      line-height: 1.1;
+    }
+
+    /* ===== Зона уваги ===== */
+    .leaflet-marker-icon.zone-frame-icon {
+      pointer-events: none !important;
+      background: none;
+      border: 0;
+    }
+
+    .zone-box {
+      position: relative;
+      pointer-events: none;
+    }
+
+    .zone-frame {
+      position: absolute;
+      box-sizing: border-box;
+      border: 6px solid #ff1a1a;
+      background: transparent;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7), 0 0 10px rgba(255, 30, 30, 0.45);
+      pointer-events: none;
+    }
+
+    .zone-frame.sel {
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.7), 0 0 0 2px #00e5ff, 0 0 16px 2px rgba(0, 229, 255, 0.85);
+    }
+
+    .zone-hit {
+      position: absolute;
+      pointer-events: auto;
+      cursor: move;
+    }
+
+    .zone-label {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+      box-sizing: border-box;
+      height: 26px;
+      padding: 0 12px;
+      line-height: 22px;
+      background: #000;
+      border: 2px solid #e1262b;
+      color: #fff;
+      font: bold 15px Arial, sans-serif;
+      white-space: nowrap;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: move;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+    }
+
+    .zone-label.sel {
+      box-shadow: 0 0 0 2px #00e5ff, 0 0 14px rgba(0, 229, 255, 0.9);
+    }
+
+    .zone-handle-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zone-handle {
+      width: 16px;
+      height: 16px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      background: #00e5ff;
+      border: 2px solid #fff;
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.9);
+      cursor: nwse-resize;
+    }
+
+    .zone-panel button {
+      width: 100%;
+      background: #2d2d2d;
+      border: 1px solid #3a3a3a;
+      color: white;
+      border-radius: 11px;
+      padding: 10px 11px;
+      cursor: pointer;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+
+    .zone-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .zone-hint {
+      color: #888;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    @media (max-width: 768px) {
+      .zone-panel button {
+        padding: 8px 9px;
+        font-size: 13px;
+        border-radius: 10px;
+      }
+    }
+
+    /* ===== Нове меню ===== */
+    .controls {
+      gap: 10px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .controls .collapse-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 9px;
+      line-height: 1;
+    }
+
+    .controls.collapsed .panel-body {
+      display: none;
+    }
+
+    .panel-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sec {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sec+.sec {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 10px;
+    }
+
+    .sec-title {
+      color: #8b93a0;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .controls .btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 6px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .controls .btn:disabled {
+      opacity: .35;
+      cursor: default;
+    }
+
+    .controls .btn.toggle.on {
+      background: #1f3b73;
+      border-color: #3c7dff;
+    }
+
+    .controls .btn.danger {
+      color: #ff8a8a;
+      border-color: #5a2c2c;
+      background: #2d2222;
+    }
+
+    .controls .btn.primary {
+      background: #3c7dff;
+      border-color: #3c7dff;
+      font-weight: 700;
+      padding: 10px;
+    }
+
+    .seg {
+      display: flex;
+      gap: 3px;
+      padding: 3px;
+      background: #222;
+      border: 1px solid #3a3a3a;
+      border-radius: 11px;
+    }
+
+    .controls .seg button {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      background: transparent;
+      border: 0;
+      padding: 6px 2px;
+      font-size: 11px;
+      color: #aaa;
+      border-radius: 8px;
+    }
+
+    .controls .seg button.active {
+      background: #3c7dff;
+      color: #fff;
+    }
+
+    .seg .ic {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #ddd;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 768px) {
+      .controls {
+        gap: 8px;
+      }
+
+      .panel-body {
+        gap: 8px;
+      }
+
+      .controls .btn {
+        font-size: 12px;
+        padding: 7px 4px;
+      }
+
+      .seg {
+        font-size: 10.5px;
+      }
+
+      .controls {
+        top: 54px;
+        padding: 8px;
+      }
+
+      .info-panel {
+        top: 54px;
+      }
+
+      .controls .zone-hint {
+        display: none;
+      }
+
+      .controls .selected-info {
+        min-height: 32px;
+        padding: 3px 8px;
+      }
+
+      .controls .selected-info img {
+        width: 24px;
+        height: 24px;
+      }
+
+      .controls .type-icon {
+        width: 28px;
+        height: 28px;
+      }
+
+      .controls .type-current {
+        padding: 5px 9px;
+      }
+
+      .sec {
+        gap: 5px;
+      }
+
+      .sec+.sec {
+        padding-top: 7px;
+      }
+
+      .controls .btn.primary {
+        padding: 8px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .controls {
+        top: 50px;
+      }
+
+      .info-panel {
+        top: 50px;
+      }
+
+      .btn .t,
+      .seg .lbl {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="captureArea">
+
+    <div id="map"></div>
+
+    <img id="cornerLogo" class="corner-logo" src="images/logo.png" />
+
+    <div class="topbar">
+
+      ⏱
+
+      <span id="clock">
+        00:00
+      </span>
+
+      •
+
+      <span class="stats">
+        цілей: 0
+      </span>
+
+      •
+
+      <span class="watermark">
+        @AdsKharkiv
+      </span>
+
+    </div>
+
+    <div class="controls" id="controls">
+
+      <div class="panel-head">
+        <span>🎛 Меню</span>
+        <button type="button" class="collapse-btn" id="collapseBtn" title="Згорнути / розгорнути">▾</button>
+      </div>
+
+      <div class="panel-body">
+
+        <div class="sec">
+          <div class="sec-title">1 · Додати на карту</div>
+          <div class="type-select" id="typeSelect">
+            <input type="hidden" id="targetType" value="shahed" />
+            <button type="button" class="type-current" id="typeCurrent">
+              <img class="type-icon" id="typeCurrentIcon" alt="" />
+              <span class="type-name" id="typeCurrentName"></span>
+              <span class="type-arrow">▼</span>
+            </button>
+            <div class="type-list" id="typeList"></div>
+          </div>
+          <div class="zone-hint">Оберіть тип і клікніть по карті</div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-title">2 · Вибраний об’єкт</div>
+          <div class="selected-info" id="selectedInfo">Ціль не вибрана</div>
+          <div class="row">
+            <button class="btn" id="leftBtn" title="Повернути на 15° проти годинникової">↺ 15°</button>
+            <button class="btn" id="rightBtn" title="Повернути на 15° за годинниковою">↻ 15°</button>
+          </div>
+          <div class="row">
+            <button class="btn toggle" id="trailBtn" title="Показати / сховати маршрут">〰 <span class="t">Шлях</span></button>
+            <button class="btn toggle" id="vectorBtn" title="Показати / сховати вектор">➚ <span class="t">Вектор</span></button>
+          </div>
+          <div class="row">
+            <button class="btn" id="infoBtn" title="Швидкість і висота">📋 <span class="t">Дані</span></button>
+            <button class="btn danger" id="deleteBtn" title="Видалити вибране">🗑 <span class="t">Видалити</span></button>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-title">3 · Карта</div>
+          <div class="seg" id="basemapSeg">
+            <button type="button" class="active" data-map="dark" title="Темна"><span class="ic">🌙</span><span class="lbl">Темна</span></button>
+            <button type="button" data-map="light" title="Світла"><span class="ic">☀️</span><span class="lbl">Світла</span></button>
+            <button type="button" data-map="satellite" title="Супутник"><span class="ic">🛰</span><span class="lbl">Супутник</span></button>
+          </div>
+          <label class="check" id="labelsRow" style="display:none">
+            <input type="checkbox" id="labelsChk" checked /> Підписи міст і доріг
+          </label>
+        </div>
+
+        <button class="btn primary" id="shareBtn">📤 Поділитися знімком</button>
+
+      </div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+
+      <div class="info-title">
+        Дані цілі
+      </div>
+
+      <label>
+        Швидкість
+      </label>
+
+      <input type="text" id="speedInput" placeholder="Наприклад 120 км/год" />
+
+      <label>
+        Висота
+      </label>
+
+      <input type="text" id="heightInput" placeholder="Наприклад 2500 м" />
+
+      <button class="info-save" id="saveInfoBtn">
+        💾 Зберегти
+      </button>
+
+    </div>
+
+    <div class="info-panel zone-panel" id="zonePanel">
+
+      <div class="info-title">
+        Зона уваги
+      </div>
+
+      <label>
+        Підпис
+      </label>
+
+      <input type="text" id="zoneTextInput" placeholder="ЗОНА УВАГИ" maxlength="40" />
+
+      <label>
+        Розмір рамки
+      </label>
+
+      <div class="zone-row">
+        <button id="zoneSmallerBtn" title="Менше">➖</button>
+        <button id="zoneBiggerBtn" title="Більше">➕</button>
+      </div>
+
+      <button id="zoneResetLabelBtn">⤢ Підпис на місце</button>
+
+      <button id="zoneDeleteBtn">🗑 Видалити зону</button>
+
+      <div class="zone-hint">
+        Рамку тягніть за край, підпис — за текст, блакитну точку в куті — для зміни розміру.
+      </div>
+
+    </div>
+
+    <div class="footer">
+      Візуалізація має виключно ознайомчий характер
+    </div>
+
+    <div class="bottom-watermarks">
+
+      <div class="bottom-main">
+
+      </div>
+
+      <div class="bottom-tag">
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+    const map = L.map('map', {
+      zoomControl: false
+    }).setView([49.95, 36.25], 8);
+    const tileUrlTemplate = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const SAT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+    const LABELS_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+    let basemap = 'dark';
+    let showLabels = true;
+
+    function sourcesFor() {
+      if (basemap === 'satellite') {
+        const list = [{
+          url: SAT_URL
+        }];
+        if (showLabels) list.push({
+          url: LABELS_URL
+        });
+        return list;
+      }
+      return [{
+        url: tileUrlTemplate,
+        dark: basemap === 'dark'
+      }];
+    }
+
+    function fillTileUrl(tpl, sub, z, x, y) {
+      return tpl.replace('{s}', sub).replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    }
+    let theme = 'dark';
+    const DARK_TILE = {
+      saturation: 0.5,
+      gain: 1.15,
+      offset: 10
+    };
+
+    function darkenPixels(d) {
+      const {
+        saturation: S,
+        gain: G,
+        offset: O
+      } = DARK_TILE;
+      const c255 = v => v < 0 ? 0 : (v > 255 ? 255 : v);
+      for (let i = 0; i < d.length; i += 4) {
+        const r = 255 - d[i],
+          g = 255 - d[i + 1],
+          b = 255 - d[i + 2];
+        let nr = c255(-0.574 * r + 1.430 * g + 0.144 * b);
+        let ng = c255(0.426 * r + 0.430 * g + 0.144 * b);
+        let nb = c255(0.426 * r + 1.430 * g - 0.856 * b);
+        const y = 0.213 * nr + 0.715 * ng + 0.072 * nb;
+        nr = y + S * (nr - y);
+        ng = y + S * (ng - y);
+        nb = y + S * (nb - y);
+        d[i] = O + nr * G;
+        d[i + 1] = O + ng * G;
+        d[i + 2] = O + nb * G;
+      }
+    }
+    const ThemedTileLayer = L.TileLayer.extend({
+      createTile(coords, done) {
+        const size = this.getTileSize();
+        const tile = document.createElement('canvas');
+        tile.width = size.x;
+        tile.height = size.y;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const ctx = tile.getContext('2d', {
+            willReadFrequently: true
+          });
+          ctx.drawImage(img, 0, 0, size.x, size.y);
+          if (this.options.dark) {
+            const data = ctx.getImageData(0, 0, size.x, size.y);
+            darkenPixels(data.data);
+            ctx.putImageData(data, 0, 0);
+          }
+          done(null, tile);
+        };
+        img.onerror = () => done(new Error('tile load error'), tile);
+        img.src = this.getTileUrl(coords);
+        return tile;
+      }
+    });
+    const baseLayer = new ThemedTileLayer(tileUrlTemplate, {
+      crossOrigin: true,
+      dark: true,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    const satLayer = L.tileLayer(SAT_URL, {
+      crossOrigin: true,
+      maxNativeZoom: 18,
+      maxZoom: 18,
+      attribution: 'Tiles © Esri — Maxar, Earthstar Geographics'
+    });
+    const labelsLayer = L.tileLayer(LABELS_URL, {
+      crossOrigin: true,
+      maxNativeZoom: 18,
+      maxZoom: 18,
+      zIndex: 2
+    });
+    const darkTileCache = new WeakMap();
+
+    function getDarkTile(img) {
+      if (darkTileCache.has(img)) return darkTileCache.get(img);
+      let result = img;
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const cx = c.getContext('2d', {
+          willReadFrequently: true
+        });
+        cx.drawImage(img, 0, 0);
+        const data = cx.getImageData(0, 0, c.width, c.height);
+        darkenPixels(data.data);
+        cx.putImageData(data, 0, 0);
+        result = c;
+      } catch (e) {}
+      darkTileCache.set(img, result);
+      return result;
+    }
+    const VECTOR_LENGTH_PX = 70;
+    const BOX_SIZE = 130;
+    const HALF_BOX = BOX_SIZE / 2;
+    const ICON_SCALE = 1;
+    const iconSizes = {
+      shahed: 30,
+      r_shahed: 40,
+      kab: 48,
+      rocket: 44,
+      recon: 40,
+      orlan: 40,
+      supercam: 40,
+      zala: 40,
+      lancet: 34,
+      fpv: 27,
+      lightning: 32,
+      unknown: 30
+    };
+
+    function getIconSize(type) {
+      return Math.round((iconSizes[type] || 40) * ICON_SCALE);
+    }
+    let markers = [];
+    let selectedMarker = null;
+    const zones = [];
+    let selectedZone = null;
+    const ZONE_DEFAULT_TEXT = 'ЗОНА УВАГИ';
+    const ZONE_DEFAULT_PX = 90;
+    const ZONE_MIN_PX = 20;
+    const ZONE_MAX_PX = 2000;
+    const ZONE_BORDER = 6;
+    const ZONE_RED = '#e1262b';
+    const ZONE_ICON = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">' +
+      '<rect x="6" y="24" width="34" height="34" fill="rgba(0,0,0,0.25)" stroke="#ff1a1a" stroke-width="6"/>' +
+      '<line x1="40" y1="24" x2="48" y2="15" stroke="#e1262b" stroke-width="2.5"/>' +
+      '<rect x="34" y="4" width="28" height="12" fill="#000" stroke="#e1262b" stroke-width="2"/>' +
+      '<rect x="40" y="9" width="16" height="2.5" fill="#fff"/>' +
+      '</svg>'
+    );
+    const iconsLight = {
+      shahed: 'images/shahed.png',
+      r_shahed: 'images/r_shahed.png',
+      lightning: 'images/lightning.png',
+      lancet: 'images/lancet.png',
+      kab: 'images/kab.png',
+      rocket: 'images/rocket.png',
+      recon: 'images/recon.png',
+      orlan: 'images/orlan.png',
+      supercam: 'images/supercam.png',
+      fpv: 'images/fpv.png',
+      zala: 'images/zala.png',
+      unknown: 'images/unknown.png',
+      zone: ZONE_ICON
+    };
+    const KEEP_ORIGINAL_ICONS = ['r_shahed', 'orlan', 'supercam', 'zala', 'zone'];
+    const iconsDark = {
+      ...iconsLight
+    };
+    const icons = {
+      ...iconsDark
+    };
+
+    function themeIconImage(img, type) {
+      try {
+        const MAX = 256;
+        const k = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * k));
+        const h = Math.max(1, Math.round(img.naturalHeight * k));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cx = c.getContext('2d', {
+          willReadFrequently: true
+        });
+        cx.drawImage(img, 0, 0, w, h);
+        const id = cx.getImageData(0, 0, w, h);
+        const d = id.data;
+        const hue2rgb = (p, q, t) => {
+          if (t < 0) t += 1;
+          if (t > 1) t -= 1;
+          if (t < 1 / 6) return p + (q - p) * 6 * t;
+          if (t < 1 / 2) return q;
+          if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+          return p;
+        };
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] === 0) continue;
+          const r = d[i] / 255,
+            g = d[i + 1] / 255,
+            b = d[i + 2] / 255;
+          const max = Math.max(r, g, b),
+            min = Math.min(r, g, b);
+          let l = (max + min) / 2,
+            s = 0,
+            hh = 0;
+          if (max !== min) {
+            const dd = max - min;
+            s = l > 0.5 ? dd / (2 - max - min) : dd / (max + min);
+            if (max === r) hh = (g - b) / dd + (g < b ? 6 : 0);
+            else if (max === g) hh = (b - r) / dd + 2;
+            else hh = (r - g) / dd + 4;
+            hh /= 6;
+          }
+          l = 0.06 + 0.9 * (1 - l);
+          if (type === 'recon' && s < 0.35) {
+            l = 0.84 + 0.16 * l;
+            s = 0;
+          }
+          let nr, ng, nb;
+          if (s === 0) {
+            nr = ng = nb = l;
+          } else {
+            const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+            const p = 2 * l - q;
+            nr = hue2rgb(p, q, hh + 1 / 3);
+            ng = hue2rgb(p, q, hh);
+            nb = hue2rgb(p, q, hh - 1 / 3);
+          }
+          d[i] = nr * 255;
+          d[i + 1] = ng * 255;
+          d[i + 2] = nb * 255;
+        }
+        cx.putImageData(id, 0, 0);
+        return c.toDataURL('image/png');
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function trimIconImage(img) {
+      try {
+        const w = img.naturalWidth,
+          h = img.naturalHeight;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cx = c.getContext('2d', {
+          willReadFrequently: true
+        });
+        cx.drawImage(img, 0, 0);
+        const d = cx.getImageData(0, 0, w, h).data;
+        let minX = w,
+          minY = h,
+          maxX = -1,
+          maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (d[(y * w + x) * 4 + 3] > 40) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) return null;
+        const tw = maxX - minX + 1,
+          th = maxY - minY + 1;
+        const k = Math.min(1, 256 / Math.max(tw, th));
+        const ow = Math.max(1, Math.round(tw * k)),
+          oh = Math.max(1, Math.round(th * k));
+        const t = document.createElement('canvas');
+        t.width = ow;
+        t.height = oh;
+        t.getContext('2d').drawImage(c, minX, minY, tw, th, 0, 0, ow, oh);
+        return t.toDataURL('image/png');
+      } catch (e) {
+        return null;
+      }
+    }
+    async function buildDarkIcons() {
+      const types = Object.keys(iconsLight);
+      await Promise.all(types.map(async type => {
+        const img = await loadImage(iconsLight[type]);
+        const trimmed = img && trimIconImage(img);
+        if (trimmed) iconsLight[type] = trimmed;
+      }));
+      await Promise.all(types.map(async type => {
+        iconsDark[type] = iconsLight[type];
+        if (KEEP_ORIGINAL_ICONS.includes(type)) return;
+        const img = await loadImage(iconsLight[type]);
+        const themed = img && themeIconImage(img, type);
+        if (themed) iconsDark[type] = themed;
+      }));
+    }
+
+    function applyTheme(name) {
+      theme = name;
+      const dark = name === 'dark';
+      document.body.classList.toggle('light-theme', !dark);
+      Object.assign(icons, dark ? iconsDark : iconsLight);
+      baseLayer.options.dark = dark;
+      baseLayer.redraw();
+      typeUI.refreshIcons();
+      refresh();
+    }
+
+    function applyBasemap(name) {
+      basemap = name;
+      const sat = name === 'satellite';
+      [baseLayer, satLayer, labelsLayer].forEach(l => map.hasLayer(l) && map.removeLayer(l));
+      applyTheme(sat ? 'dark' : name);
+      if (sat) {
+        satLayer.addTo(map);
+        if (showLabels) labelsLayer.addTo(map);
+      } else {
+        baseLayer.addTo(map);
+      }
+      document.querySelectorAll('#basemapSeg button').forEach(b => b.classList.toggle('active', b.dataset.map === name));
+      document.getElementById('labelsRow').style.display = sat ? 'flex' : 'none';
+    }
+    const names = {
+      shahed: "Шахед",
+      r_shahed: "Р. Шахед",
+      lightning: "Молнія",
+      lancet: "Ланцет",
+      kab: "КАБ",
+      rocket: "Ракета",
+      recon: "Розвід. БпЛА",
+      orlan: "Орлан",
+      supercam: "Supercam",
+      fpv: "FPV",
+      zala: "ZALA",
+      unknown: "Невідомий",
+      zone: "Зона уваги"
+    };
+    const imageCache = new Map();
+
+    function loadImage(src) {
+      if (imageCache.has(src)) {
+        return imageCache.get(src);
+      }
+      const promise = new Promise(resolve => {
+        const img = new Image();
+        let done = false;
+        const finish = (v) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (!v) imageCache.delete(src);
+          resolve(v);
+        };
+        const timer = setTimeout(() => finish(null), 6000);
+        img.crossOrigin = 'anonymous';
+        img.onload = () => finish(img);
+        img.onerror = () => finish(null);
+        img.src = src;
+      });
+      imageCache.set(src, promise);
+      if (imageCache.size > 500) {
+        imageCache.delete(imageCache.keys().next().value);
+      }
+      return promise;
+    }
+    const trimmedCache = new Map();
+
+    function getTrimmedImage(img) {
+      if (trimmedCache.has(img)) return trimmedCache.get(img);
+      let result = img;
+      try {
+        const w = img.naturalWidth,
+          h = img.naturalHeight;
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const cx = c.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        const data = cx.getImageData(0, 0, w, h).data;
+        let minX = w,
+          minY = h,
+          maxX = -1,
+          maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (data[(y * w + x) * 4 + 3] > 12) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX >= minX && maxY >= minY) {
+          const tw = maxX - minX + 1,
+            th = maxY - minY + 1;
+          const t = document.createElement('canvas');
+          t.width = tw;
+          t.height = th;
+          t.getContext('2d').drawImage(c, minX, minY, tw, th, 0, 0, tw, th);
+          result = t;
+        }
+      } catch (e) {}
+      trimmedCache.set(img, result);
+      return result;
+    }
+
+    function getFittedSize(img, maxSize) {
+      const natW = img.naturalWidth || maxSize;
+      const natH = img.naturalHeight || maxSize;
+      const ratio = natW / natH;
+      if (ratio > 1) {
+        return {
+          width: maxSize,
+          height: maxSize / ratio
+        };
+      }
+      if (ratio < 1) {
+        return {
+          width: maxSize * ratio,
+          height: maxSize
+        };
+      }
+      return {
+        width: maxSize,
+        height: maxSize
+      };
+    }
+
+    function getForwardLatLng(latlng, angleDeg, lengthPx = VECTOR_LENGTH_PX) {
+      const point = map.latLngToLayerPoint(latlng);
+      const rad = (angleDeg * Math.PI) / 180;
+      const dx = lengthPx * Math.sin(rad);
+      const dy = -lengthPx * Math.cos(rad);
+      return map.layerPointToLatLng(L.point(point.x + dx, point.y + dy));
+    }
+
+    function updateMarkerLines(marker) {
+      const current = marker.getLatLng();
+      if (marker.trailLine) {
+        const points = marker.trail && marker.trail.length ? [...marker.trail, current] : [current];
+        marker.trailLine.setLatLngs(points);
+      }
+      if (marker.vectorLine) {
+        const end = getForwardLatLng(current, marker.angle || 0);
+        marker.vectorLine.setLatLngs([current, end]);
+      }
+    }
+
+    function applyLinesVisibility(marker) {
+      const items = [
+        [marker.trailLine, marker.trailVisible !== false],
+        [marker.vectorLine, marker.vectorVisible !== false]
+      ];
+      items.forEach(([line, show]) => {
+        if (!line) return;
+        if (show && !map.hasLayer(line)) line.addTo(map);
+        if (!show && map.hasLayer(line)) map.removeLayer(line);
+      });
+    }
+
+    function updateSelectedInfo() {
+      const el = document.getElementById('selectedInfo');
+      if (selectedZone) {
+        el.className = 'selected-info active';
+        el.innerHTML = `<img src="${icons.zone}" alt="" /><div><small>Вибрана зона</small>Зона уваги</div>`;
+        return;
+      }
+      if (!selectedMarker) {
+        el.className = 'selected-info';
+        el.innerText = 'Ціль не вибрана';
+        return;
+      }
+      el.className = 'selected-info active';
+      el.innerHTML = `<img src="${icons[selectedMarker.type]}" alt="" /><div><small>Вибрана ціль</small>${names[selectedMarker.type]}</div>`;
+    }
+
+    function updateLinesBtn() {
+      updateSelectedInfo();
+      const m = selectedMarker;
+      ['leftBtn', 'rightBtn', 'trailBtn', 'vectorBtn', 'infoBtn'].forEach(id => {
+        document.getElementById(id).disabled = !m;
+      });
+      document.getElementById('deleteBtn').disabled = !(m || selectedZone);
+      document.getElementById('trailBtn').classList.toggle('on', !!m && m.trailVisible !== false);
+      document.getElementById('vectorBtn').classList.toggle('on', !!m && m.vectorVisible !== false);
+      if (!m) document.getElementById('infoPanel').classList.remove('show');
+    }
+
+    function updateAllMarkerLines() {
+      markers.forEach(m => updateMarkerLines(m));
+    }
+
+    function buildLabel(marker, type) {
+      let text = '';
+      if (marker.speed) {
+        text += `Шв: ${marker.speed}`;
+      }
+      if (marker.height) {
+        if (text !== '') text += ' | ';
+        text += `Вис: ${marker.height}`;
+      }
+      if (text === '') return '';
+      const halfSize = getIconSize(type) / 2;
+      return `
+<div class="target-label" style="--half-size:${halfSize}px">
+${text}
+</div>
+`;
+    }
+
+    function iconHTML(type, angle, selected = false, marker = null) {
+      return `
+<div class="target-wrapper">
+  ${selected ? `<div class="select-ring" style="--ring-size:${Math.max(44, getIconSize(type) + 18)}px"></div>` : ''}
+  <img
+    src="${icons[type]}"
+    class="target-icon ${type}-icon ${selected ? 'selected-target' : ''}"
+    style="width:${getIconSize(type)}px;height:${getIconSize(type)}px;transform:rotate(${angle}deg)"
+    crossorigin="anonymous"
+  />
+  ${marker ? buildLabel(marker, type) : ''}
+</div>
+`;
+    }
+
+    function buildDivIcon(type, angle, selected = false, marker = null) {
+      return L.divIcon({
+        className: '',
+        html: iconHTML(type, angle, selected, marker),
+        iconSize: [BOX_SIZE, BOX_SIZE],
+        iconAnchor: [HALF_BOX, HALF_BOX]
+      });
+    }
+
+    function refresh() {
+      markers.forEach(m => {
+        m.setIcon(
+          buildDivIcon(
+            m.type,
+            m.angle,
+            m === selectedMarker,
+            m
+          )
+        );
+        updateMarkerLines(m);
+        const sel = m === selectedMarker;
+        if (m.trailLine) m.trailLine.setStyle({
+          weight: sel ? 5 : 3.5
+        });
+        if (m.vectorLine) m.vectorLine.setStyle({
+          weight: sel ? 4 : 3
+        });
+      });
+      updateLinesBtn();
+    }
+
+    function create(latlng, type) {
+      const initialLatLng = L.latLng(latlng);
+      const trailLine = L.polyline([initialLatLng], {
+        color: '#d9383a',
+        weight: 3.5,
+        opacity: 0.9,
+        interactive: false
+      }).addTo(map);
+      const vectorLine = L.polyline(
+        [initialLatLng, getForwardLatLng(initialLatLng, 0)], {
+          color: '#d9383a',
+          weight: 3,
+          opacity: 0.9,
+          dashArray: '6, 6',
+          interactive: false
+        }
+      ).addTo(map);
+      const marker = L.marker(initialLatLng, {
+        draggable: true,
+        icon: buildDivIcon(type, 0, false, null)
+      });
+      marker.type = type;
+      marker.angle = 0;
+      marker.speed = '';
+      marker.height = '';
+      marker.trailVisible = true;
+      marker.vectorVisible = true;
+      marker.trail = [initialLatLng];
+      marker.trailLine = trailLine;
+      marker.vectorLine = vectorLine;
+      marker.on('drag', () => {
+        updateMarkerLines(marker);
+      });
+      marker.on('dragend', () => {
+        const current = marker.getLatLng();
+        if (marker.trailVisible === false) {
+          marker.trail = [current];
+          updateMarkerLines(marker);
+          return;
+        }
+        const last = marker.trail[marker.trail.length - 1];
+        if (!last || last.distanceTo(current) > 15) {
+          marker.trail.push(current);
+        }
+        updateMarkerLines(marker);
+      });
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        clearZoneSelection();
+        selectedMarker = marker;
+        document.getElementById('speedInput').value =
+          marker.speed || '';
+        document.getElementById('heightInput').value =
+          marker.height || '';
+        refresh();
+      });
+      marker.addTo(map);
+      markers.push(marker);
+      update();
+    }
+
+    function update() {
+      const c = {};
+      markers.forEach(m => {
+        c[m.type] = (c[m.type] || 0) + 1;
+      });
+      let text = `цілей: ${markers.length}`;
+      for (const k in c) {
+        text += ` | ${names[k]} ${c[k]}`;
+      }
+      document.querySelector('.stats').innerText = text;
+    }
+    /* ================= Зона уваги ================= */
+    const clampNum = (v, a, b) => Math.min(Math.max(v, a), b);
+
+    function metersPerPixel(lat, zoom) {
+      return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom);
+    }
+
+    function zonePx(z) {
+      return Math.max(ZONE_MIN_PX, z.sideM / metersPerPixel(z.center.lat, map.getZoom()));
+    }
+
+    function zoneText(z) {
+      return ((z.text || '').trim() || ZONE_DEFAULT_TEXT).toUpperCase();
+    }
+
+    function zoneFrameIcon(z) {
+      const s = Math.round(zonePx(z));
+      const hit = clampNum(Math.round(s / 3), 12, 22);
+      const box = s + hit;
+      const root = document.createElement('div');
+      root.className = 'zone-box';
+      root.style.width = box + 'px';
+      root.style.height = box + 'px';
+      const frame = document.createElement('div');
+      frame.className = 'zone-frame' + (z === selectedZone ? ' sel' : '');
+      frame.style.cssText = `left:${hit / 2}px;top:${hit / 2}px;width:${s}px;height:${s}px`;
+      root.appendChild(frame);
+      [
+        [0, 0, box, hit],
+        [0, box - hit, box, hit],
+        [0, 0, hit, box],
+        [box - hit, 0, hit, box]
+      ].forEach(([x, y, w, h]) => {
+        const strip = document.createElement('div');
+        strip.className = 'zone-hit';
+        strip.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+        root.appendChild(strip);
+      });
+      return L.divIcon({
+        className: 'zone-frame-icon',
+        html: root,
+        iconSize: [box, box],
+        iconAnchor: [box / 2, box / 2]
+      });
+    }
+
+    function zoneLabelIcon(z) {
+      const el = document.createElement('div');
+      el.className = 'zone-label' + (z === selectedZone ? ' sel' : '');
+      el.textContent = zoneText(z);
+      return L.divIcon({
+        className: 'zone-label-icon',
+        html: el,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    function zoneHandleIcon() {
+      const el = document.createElement('div');
+      el.className = 'zone-handle';
+      return L.divIcon({
+        className: 'zone-handle-icon',
+        html: el,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+    }
+    // Розставляє рамку, підпис, лінію-виноску і кутову ручку відносно центру зони.
+    // skip — яку частину зараз тягне оператор (її не переставляємо).
+    function syncZone(z, skip) {
+      const cp = map.latLngToLayerPoint(z.center);
+      const lp = cp.add(z.offset);
+      const h = zonePx(z) / 2;
+      if (skip !== 'frame') z.frame.setLatLng(z.center);
+      if (skip !== 'label') z.label.setLatLng(map.layerPointToLatLng(lp));
+      const start = L.point(
+        clampNum(lp.x, cp.x - h, cp.x + h),
+        clampNum(lp.y, cp.y - h, cp.y + h)
+      );
+      z.line.setLatLngs([map.layerPointToLatLng(start), map.layerPointToLatLng(lp)]);
+      if (selectedZone === z && skip !== 'handle') {
+        z.handle.setLatLng(map.layerPointToLatLng(cp.add(L.point(h, h))));
+      }
+    }
+
+    function applyZoneSelection() {
+      zones.forEach(z => {
+        const f = z.frame.getElement();
+        const l = z.label.getElement();
+        const fe = f && f.querySelector('.zone-frame');
+        const le = l && l.querySelector('.zone-label');
+        if (fe) fe.classList.toggle('sel', z === selectedZone);
+        if (le) le.classList.toggle('sel', z === selectedZone);
+      });
+    }
+
+    function selectZone(z) {
+      if (selectedZone === z) return;
+      if (selectedZone) selectedZone.handle.remove();
+      selectedMarker = null;
+      selectedZone = z;
+      document.getElementById('infoPanel').classList.remove('show');
+      z.handle.addTo(map);
+      syncZone(z);
+      applyZoneSelection();
+      refresh();
+      document.getElementById('zoneTextInput').value = z.text || '';
+      document.getElementById('zonePanel').classList.add('show');
+    }
+
+    function clearZoneSelection() {
+      if (!selectedZone) return;
+      const z = selectedZone;
+      selectedZone = null;
+      z.handle.remove();
+      applyZoneSelection();
+      document.getElementById('zonePanel').classList.remove('show');
+      updateLinesBtn();
+    }
+
+    function removeZone(z) {
+      if (selectedZone === z) clearZoneSelection();
+      [z.frame, z.label, z.line, z.handle].forEach(layer => map.removeLayer(layer));
+      const i = zones.indexOf(z);
+      if (i >= 0) zones.splice(i, 1);
+    }
+
+    function createZone(latlng) {
+      const center = L.latLng(latlng);
+      const size = map.getSize();
+      const cpt = map.latLngToContainerPoint(center);
+      const half = ZONE_DEFAULT_PX / 2;
+      // підпис за замовчуванням — вгорі праворуч; біля краю екрана перекидаємо в інший бік
+      const dx = cpt.x > size.x - 230 ? -(half + 110) : (half + 110);
+      const dy = cpt.y < 130 ? (half + 46) : -(half + 46);
+      const z = {
+        center,
+        text: ZONE_DEFAULT_TEXT,
+        sideM: ZONE_DEFAULT_PX * metersPerPixel(center.lat, map.getZoom()),
+        offset: L.point(dx, dy)
+      };
+      z.line = L.polyline([center, center], {
+        color: ZONE_RED,
+        weight: 2,
+        opacity: 0.95,
+        interactive: false
+      }).addTo(map);
+      z.frame = L.marker(center, {
+        draggable: true,
+        keyboard: false,
+        icon: zoneFrameIcon(z),
+        zIndexOffset: -1000
+      });
+      z.label = L.marker(center, {
+        draggable: true,
+        keyboard: false,
+        icon: zoneLabelIcon(z),
+        zIndexOffset: 500
+      });
+      z.handle = L.marker(center, {
+        draggable: true,
+        keyboard: false,
+        icon: zoneHandleIcon(),
+        zIndexOffset: 1000
+      });
+      zones.push(z);
+      [z.frame, z.label].forEach(m => {
+        m.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectZone(z);
+        });
+        m.on('dragstart', () => selectZone(z));
+      });
+      z.frame.on('drag', () => {
+        z.center = z.frame.getLatLng();
+        syncZone(z, 'frame');
+      });
+      z.label.on('drag', () => {
+        z.offset = map.latLngToLayerPoint(z.label.getLatLng()).subtract(map.latLngToLayerPoint(z.center));
+        syncZone(z, 'label');
+      });
+      z.handle.on('drag', () => {
+        const cp = map.latLngToLayerPoint(z.center);
+        const hp = map.latLngToLayerPoint(z.handle.getLatLng());
+        const px = clampNum(2 * Math.max(Math.abs(hp.x - cp.x), Math.abs(hp.y - cp.y)), ZONE_MIN_PX, ZONE_MAX_PX);
+        z.sideM = px * metersPerPixel(z.center.lat, map.getZoom());
+        z.frame.setIcon(zoneFrameIcon(z));
+        syncZone(z, 'handle');
+      });
+      z.handle.on('dragend', () => syncZone(z));
+      z.frame.addTo(map);
+      z.label.addTo(map);
+      syncZone(z);
+      selectZone(z);
+    }
+
+    function resizeSelectedZone(factor) {
+      const z = selectedZone;
+      if (!z) return;
+      const next = zonePx(z) * factor;
+      if (next < ZONE_MIN_PX || next > ZONE_MAX_PX) return;
+      z.sideM *= factor;
+      z.frame.setIcon(zoneFrameIcon(z));
+      syncZone(z);
+    }
+
+    function refreshZones() {
+      zones.forEach(z => {
+        z.frame.setIcon(zoneFrameIcon(z));
+        syncZone(z);
+      });
+    }
+    map.on('zoomend', refreshZones);
+    document.getElementById('zoneTextInput').addEventListener('input', (e) => {
+      if (!selectedZone) return;
+      selectedZone.text = e.target.value;
+      const l = selectedZone.label.getElement();
+      const le = l && l.querySelector('.zone-label');
+      if (le) le.textContent = zoneText(selectedZone);
+    });
+    document.getElementById('zoneTextInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') e.target.blur();
+    });
+    document.getElementById('zoneBiggerBtn').onclick = () => resizeSelectedZone(1.25);
+    document.getElementById('zoneSmallerBtn').onclick = () => resizeSelectedZone(0.8);
+    document.getElementById('zoneResetLabelBtn').onclick = () => {
+      const z = selectedZone;
+      if (!z) return;
+      const half = zonePx(z) / 2;
+      z.offset = L.point(half + 110, -(half + 46));
+      syncZone(z);
+    };
+    document.getElementById('zoneDeleteBtn').onclick = () => {
+      if (selectedZone) removeZone(selectedZone);
+    };
+    // Малювання зон на скриншоті для Share
+    function drawZonesOnCanvas(ctx, ox, oy) {
+      zones.forEach(z => {
+        const c = map.latLngToContainerPoint(z.center);
+        const cx = ox + c.x;
+        const cy = oy + c.y;
+        const s = zonePx(z);
+        const h = s / 2;
+        const lx = cx + z.offset.x;
+        const ly = cy + z.offset.y;
+        // виноска
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(clampNum(lx, cx - h, cx + h), clampNum(ly, cy - h, cy + h));
+        ctx.lineTo(lx, ly);
+        ctx.strokeStyle = ZONE_RED;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+        // рамка з червоним світінням
+        const bw = ZONE_BORDER;
+        ctx.save();
+        ctx.shadowColor = 'rgba(255, 30, 30, 0.45)';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#ff1a1a';
+        ctx.lineWidth = bw;
+        ctx.strokeRect(cx - h + bw / 2, cy - h + bw / 2, s - bw, s - bw);
+        ctx.restore();
+        // затемнення по внутрішньому краю
+        const x0 = cx - h + bw;
+        const y0 = cy - h + bw;
+        const inner = s - 2 * bw;
+        const g = Math.min(14, inner / 2);
+        if (inner > 0 && g > 0) {
+          const sides = [
+            [x0, y0, g, inner, x0, 0, x0 + g, 0],
+            [x0 + inner - g, y0, g, inner, x0 + inner, 0, x0 + inner - g, 0],
+            [x0, y0, inner, g, 0, y0, 0, y0 + g],
+            [x0, y0 + inner - g, inner, g, 0, y0 + inner, 0, y0 + inner - g]
+          ];
+          sides.forEach(([rx, ry, rw, rh, gx0, gy0, gx1, gy1]) => {
+            const grad = ctx.createLinearGradient(gx0, gy0, gx1, gy1);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 0.6)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(rx, ry, rw, rh);
+          });
+        }
+        // підпис
+        const text = zoneText(z);
+        ctx.save();
+        ctx.font = 'bold 15px Arial, sans-serif';
+        const w = ctx.measureText(text).width + 24 + 4;
+        const hh = 26;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(lx - w / 2, ly - hh / 2, w, hh);
+        ctx.strokeStyle = ZONE_RED;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(lx - w / 2 + 1, ly - hh / 2 + 1, w - 2, hh - 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, lx, ly + 0.5);
+        ctx.restore();
+      });
+    }
+    map.on('zoomend moveend', updateAllMarkerLines);
+    document.getElementById('deleteBtn').onclick = () => {
+      if (selectedZone) {
+        removeZone(selectedZone);
+        return;
+      }
+      if (!selectedMarker) return;
+      if (selectedMarker.trailLine) {
+        map.removeLayer(selectedMarker.trailLine);
+      }
+      if (selectedMarker.vectorLine) {
+        map.removeLayer(selectedMarker.vectorLine);
+      }
+      map.removeLayer(selectedMarker);
+      markers = markers.filter(
+        m => m !== selectedMarker
+      );
+      selectedMarker = null;
+      refresh();
+      update();
+    };
+    document.getElementById('trailBtn').onclick = () => {
+      if (!selectedMarker) return;
+      selectedMarker.trailVisible = selectedMarker.trailVisible === false;
+      selectedMarker.trail = [selectedMarker.getLatLng()];
+      updateMarkerLines(selectedMarker);
+      applyLinesVisibility(selectedMarker);
+      updateLinesBtn();
+    };
+    document.getElementById('vectorBtn').onclick = () => {
+      if (!selectedMarker) return;
+      selectedMarker.vectorVisible = selectedMarker.vectorVisible === false;
+      applyLinesVisibility(selectedMarker);
+      updateLinesBtn();
+    };
+    document.getElementById('leftBtn').onclick = () => {
+      if (!selectedMarker) return;
+      selectedMarker.angle -= 15;
+      refresh();
+    };
+    document.getElementById('rightBtn').onclick = () => {
+      if (!selectedMarker) return;
+      selectedMarker.angle += 15;
+      refresh();
+    };
+    document.getElementById('infoBtn').onclick = () => {
+      if (!selectedMarker) return;
+      document
+        .getElementById('infoPanel')
+        .classList
+        .toggle('show');
+    };
+    document.getElementById('saveInfoBtn').onclick = () => {
+      if (!selectedMarker) return;
+      selectedMarker.speed =
+        document.getElementById('speedInput').value;
+      selectedMarker.height =
+        document.getElementById('heightInput').value;
+      refresh();
+    };
+    const typeUI = (function initTypeSelect() {
+      const input = document.getElementById('targetType');
+      const list = document.getElementById('typeList');
+      const curBtn = document.getElementById('typeCurrent');
+      const curIcon = document.getElementById('typeCurrentIcon');
+      const curName = document.getElementById('typeCurrentName');
+
+      function setType(type) {
+        input.value = type;
+        curIcon.src = icons[type];
+        curName.innerText = names[type];
+        list.querySelectorAll('.type-option').forEach(el => {
+          el.classList.toggle('active', el.dataset.type === type);
+        });
+      }
+      Object.keys(names).forEach(type => {
+        const opt = document.createElement('div');
+        opt.className = 'type-option';
+        opt.dataset.type = type;
+        opt.innerHTML = `<img class="type-icon" src="${icons[type]}" alt="" /><span>${names[type]}</span>`;
+        opt.onclick = () => {
+          setType(type);
+          list.classList.remove('open');
+        };
+        list.appendChild(opt);
+      });
+      curBtn.onclick = () => list.classList.toggle('open');
+      document.addEventListener('click', (e) => {
+        if (!document.getElementById('typeSelect').contains(e.target)) {
+          list.classList.remove('open');
+        }
+      });
+      setType(input.value);
+      return {
+        refreshIcons() {
+          list.querySelectorAll('.type-option').forEach(el => {
+            el.querySelector('img').src = icons[el.dataset.type];
+          });
+          curIcon.src = icons[input.value];
+        }
+      };
+    })();
+    map.on('click', (e) => {
+      if (selectedMarker || selectedZone) {
+        selectedMarker = null;
+        clearZoneSelection();
+        refresh();
+        return;
+      }
+      const type = document.getElementById('targetType').value;
+      if (type === 'zone') {
+        createZone(e.latlng);
+      } else {
+        create(e.latlng, type);
+      }
+    });
+
+    function clock() {
+      const d = new Date();
+      document.getElementById('clock').innerText =
+        String(d.getHours()).padStart(2, '0') +
+        ':' +
+        String(d.getMinutes()).padStart(2, '0');
+    }
+    clock();
+    setInterval(clock, 60000);
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+    async function renderMapSnapshotCanvas() {
+      const captureArea = document.getElementById('captureArea');
+      const mapEl = document.getElementById('map');
+      const rect = captureArea.getBoundingClientRect();
+      const mapRect = mapEl.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+      const zoom = map.getZoom();
+      const tileSize = 256;
+      const topLeftPixel = map.project(map.getBounds().getNorthWest(), zoom);
+      const bottomRightPixel = map.project(map.getBounds().getSouthEast(), zoom);
+      const minTileX = Math.floor(topLeftPixel.x / tileSize);
+      const maxTileX = Math.floor(bottomRightPixel.x / tileSize);
+      const minTileY = Math.floor(topLeftPixel.y / tileSize);
+      const maxTileY = Math.floor(bottomRightPixel.y / tileSize);
+      const maxTileIndex = Math.pow(2, zoom);
+      const subdomains = ['a', 'b', 'c'];
+      for (const src of sourcesFor()) {
+        const tileJobs = [];
+        for (let tx = minTileX; tx <= maxTileX; tx++) {
+          for (let ty = minTileY; ty <= maxTileY; ty++) {
+            if (ty < 0 || ty >= maxTileIndex) continue;
+            const wrappedX = ((tx % maxTileIndex) + maxTileIndex) % maxTileIndex;
+            const sub = subdomains[Math.abs(tx + ty) % subdomains.length];
+            const url = fillTileUrl(src.url, sub, zoom, wrappedX, ty);
+            const drawX = mapRect.left - rect.left + (tx * tileSize - topLeftPixel.x);
+            const drawY = mapRect.top - rect.top + (ty * tileSize - topLeftPixel.y);
+            tileJobs.push(
+              loadImage(url).then(img => {
+                if (img) {
+                  ctx.drawImage(src.dark ? getDarkTile(img) : img, drawX, drawY, tileSize + 0.5, tileSize + 0.5);
+                }
+              })
+            );
+          }
+        }
+        await Promise.all(tileJobs);
+      }
+      const offsetX = mapRect.left - rect.left;
+      const offsetY = mapRect.top - rect.top;
+      drawZonesOnCanvas(ctx, offsetX, offsetY);
+      markers.forEach(m => {
+        const current = m.getLatLng();
+        const trailLatLngs = m.trail && m.trail.length ? [...m.trail, current] : [current];
+        if (m.trailVisible !== false && trailLatLngs.length > 1) {
+          ctx.save();
+          ctx.beginPath();
+          trailLatLngs.forEach((ll, idx) => {
+            const pt = map.latLngToContainerPoint(ll);
+            const x = offsetX + pt.x;
+            const y = offsetY + pt.y;
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.strokeStyle = 'rgba(217, 56, 58, 0.9)';
+          ctx.lineWidth = 3.5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (m.vectorVisible === false) return;
+        const startPt = map.latLngToContainerPoint(current);
+        const endPt = map.latLngToContainerPoint(
+          getForwardLatLng(current, m.angle || 0)
+        );
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(offsetX + startPt.x, offsetY + startPt.y);
+        ctx.lineTo(offsetX + endPt.x, offsetY + endPt.y);
+        ctx.strokeStyle = 'rgba(217, 56, 58, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 6]);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      });
+      for (const m of markers) {
+        const pt = map.latLngToContainerPoint(m.getLatLng());
+        const cx = offsetX + pt.x;
+        const cy = offsetY + pt.y;
+        const boxW = getIconSize(m.type);
+        const boxH = boxW;
+        let size = boxW;
+        const angleRad = ((m.angle || 0) * Math.PI) / 180;
+        const img = await loadImage(icons[m.type]);
+        if (img) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angleRad);
+          const natW = img.naturalWidth || boxW;
+          const natH = img.naturalHeight || boxH;
+          const k = Math.min(boxW / natW, boxH / natH);
+          const fw = natW * k;
+          const fh = natH * k;
+          ctx.drawImage(img, -fw / 2, -fh / 2, fw, fh);
+          ctx.restore();
+        }
+        let labelText = '';
+        if (m.speed) labelText += `Шв: ${m.speed}`;
+        if (m.height) {
+          if (labelText) labelText += ' | ';
+          labelText += `Вис: ${m.height}`;
+        }
+        if (labelText) {
+          ctx.save();
+          ctx.font = 'bold 11px Arial, sans-serif';
+          const textWidth = ctx.measureText(labelText).width;
+          const padX = 6;
+          const boxW = textWidth + padX * 2;
+          const boxH = 18;
+          const labelX = cx - size / 2 + 18 - boxW;
+          const labelY = cy - boxH / 2;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+          drawRoundedRect(ctx, labelX, labelY, boxW, boxH, 8);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(labelText, labelX + boxW / 2, labelY + boxH / 2 + 0.5);
+          ctx.restore();
+        }
+      }
+      const isMobile = rect.width <= 768;
+      const isNarrow = rect.width <= 420;
+      const logoImg = await loadImage(document.getElementById('cornerLogo').src);
+      const logoSize = isNarrow ? 72 : (isMobile ? 80 : 130);
+      const logoRight = isMobile ? 8 : 12;
+      const logoTop = isMobile ? 6 : 10;
+      if (logoImg) {
+        const logoSrc = getTrimmedImage(logoImg);
+        const srcW = logoSrc.naturalWidth || logoSrc.width;
+        const srcH = logoSrc.naturalHeight || logoSrc.height;
+        const k = Math.min(logoSize / srcW, logoSize / srcH);
+        const logoW = srcW * k;
+        const logoH = srcH * k;
+        const boxX = rect.width - logoRight - logoSize;
+        const boxY = logoTop;
+        ctx.save();
+        ctx.globalAlpha = 0.95;
+        ctx.drawImage(logoSrc, boxX + (logoSize - logoW) / 2, boxY + (logoSize - logoH) / 2, logoW, logoH);
+        ctx.restore();
+      }
+      const clockText = document.getElementById('clock').innerText.trim();
+      const statsText = document.querySelector('.stats').innerText.trim();
+      const topText = `⏱ ${clockText} • ${statsText} • @AdsKharkiv`;
+      ctx.save();
+      let fontSize = isNarrow ? 12.5 : (isMobile ? 13.5 : 14);
+      const sideZone = logoSize + logoRight + 6;
+      const maxTopW = rect.width - 2 * sideZone;
+      const padX = isMobile ? 12 : 18;
+      ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+      while (fontSize > 9 && ctx.measureText(topText).width + padX * 2 > maxTopW) {
+        fontSize -= 0.5;
+        ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+      }
+      const topW = Math.min(ctx.measureText(topText).width + padX * 2, maxTopW);
+      const topH = isNarrow ? 38 : (isMobile ? 40 : 38);
+      const logoLeftEdge = rect.width - logoRight - logoSize;
+      const gapToLogo = logoLeftEdge - (rect.width / 2 + topW / 2);
+      const shiftLeft = Math.max(8, 18 - gapToLogo);
+      const topX = Math.max(8, rect.width / 2 - topW / 2 - shiftLeft);
+      const topY = logoTop + logoSize / 2 - topH / 2;
+      ctx.fillStyle = 'rgba(20, 20, 20, 0.92)';
+      drawRoundedRect(ctx, topX, topY, topW, topH, isMobile ? 17 : 20);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(topText, topX + topW / 2, topY + topH / 2 + 0.5, topW - 8);
+      ctx.restore();
+      const footerText = 'Візуалізація має виключно ознайомчий характер';
+      ctx.save();
+      ctx.font = '10px Arial, sans-serif';
+      const footW = Math.min(ctx.measureText(footerText).width + 20, rect.width - 24);
+      const footH = 22;
+      const footX = rect.width / 2 - footW / 2;
+      const footY = rect.height - 58 - footH;
+      ctx.fillStyle = 'rgba(18, 18, 18, 0.72)';
+      drawRoundedRect(ctx, footX, footY, footW, footH, 10);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(footerText, rect.width / 2, footY + footH / 2 + 0.5, footW - 12);
+      ctx.restore();
+      return canvas;
+    }
+    Object.values(icons).forEach(loadImage);
+    document.querySelectorAll('#basemapSeg button').forEach(b => {
+      b.onclick = () => applyBasemap(b.dataset.map);
+    });
+    document.getElementById('labelsChk').onchange = (e) => {
+      showLabels = e.target.checked;
+      if (basemap !== 'satellite') return;
+      if (showLabels) labelsLayer.addTo(map);
+      else map.removeLayer(labelsLayer);
+    };
+    document.getElementById('collapseBtn').onclick = () => {
+      const c = document.getElementById('controls');
+      c.classList.toggle('collapsed');
+      document.getElementById('collapseBtn').innerText = c.classList.contains('collapsed') ? '▸' : '▾';
+    };
+    updateLinesBtn();
+    buildDarkIcons().then(() => {
+      Object.assign(icons, theme === 'dark' ? iconsDark : iconsLight);
+      typeUI.refreshIcons();
+      refresh();
+    });
+    loadImage(document.getElementById('cornerLogo').src);
+
+    function prefetchTiles() {
+      const zoom = map.getZoom();
+      const tileSize = 256;
+      const b = map.getBounds();
+      const tl = map.project(b.getNorthWest(), zoom);
+      const br = map.project(b.getSouthEast(), zoom);
+      const maxIdx = Math.pow(2, zoom);
+      const subs = ['a', 'b', 'c'];
+      for (let tx = Math.floor(tl.x / tileSize); tx <= Math.floor(br.x / tileSize); tx++) {
+        for (let ty = Math.floor(tl.y / tileSize); ty <= Math.floor(br.y / tileSize); ty++) {
+          if (ty < 0 || ty >= maxIdx) continue;
+          const wx = ((tx % maxIdx) + maxIdx) % maxIdx;
+          sourcesFor().forEach(src => loadImage(fillTileUrl(src.url, subs[Math.abs(tx + ty) % subs.length], zoom, wx, ty)));
+        }
+      }
+    }
+    let prefetchTimer = null;
+    const schedulePrefetch = () => {
+      clearTimeout(prefetchTimer);
+      prefetchTimer = setTimeout(prefetchTiles, 300);
+    };
+    map.on('moveend zoomend', schedulePrefetch);
+    schedulePrefetch();
+    document.getElementById('shareBtn').onclick = async () => {
+      const controlsEl = document.getElementById('controls');
+      const infoPanelEl = document.getElementById('infoPanel');
+      const shareBtn = document.getElementById('shareBtn');
+      if (shareBtn.disabled) return;
+      shareBtn.disabled = true;
+      controlsEl.classList.add('hidden');
+      infoPanelEl.classList.remove('show');
+      selectedMarker = null;
+      clearZoneSelection();
+      refresh();
+      try {
+        const canvas = await renderMapSnapshotCanvas();
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (!blob) return;
+        const file = new File([blob], 'map.png', {
+          type: 'image/png'
+        });
+        const text =
+          `${document.getElementById('clock').innerText.trim()} • ${document.querySelector('.stats').innerText.trim()} • @AdsKharkiv`;
+        if (navigator.share && navigator.canShare?.({
+            files: [file]
+          })) {
+          try {
+            await navigator.share({
+              title: 'Моніторингова карта',
+              text,
+              files: [file]
+            });
+          } catch (e) {
+            if (e.name !== 'AbortError') throw e;
+          }
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'map.png';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      } finally {
+        controlsEl.classList.remove('hidden');
+        shareBtn.disabled = false;
+      }
+    };
+  </script>
+
+</body>
+
+</html>
